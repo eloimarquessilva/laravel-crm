@@ -1,0 +1,51 @@
+name: Update Composer Lock
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - cw-dev
+    paths:
+      - composer.json
+      - .github/workflows/update-composer-lock.yml
+
+permissions:
+  contents: write
+
+jobs:
+  update-composer-lock:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout cw-dev
+        uses: actions/checkout@v4
+        with:
+          ref: cw-dev
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, pdo_mysql, zip, gd, curl, fileinfo, dom, xml, simplexml
+          tools: composer:v2
+          coverage: none
+
+      - name: Validate Composer files
+        run: composer validate --no-check-publish --no-interaction
+
+      - name: Update lock file for forked REST API
+        run: composer update krayin/rest-api darkaonline/l5-swagger --with-dependencies --no-interaction --no-scripts --no-progress
+
+      - name: Commit updated composer.lock
+        run: |
+          if git diff --quiet composer.lock; then
+            echo "composer.lock is already up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add composer.lock composer.json
+          git commit -m "Update lock file for forked Krayin REST API"
+          git push origin cw-dev
